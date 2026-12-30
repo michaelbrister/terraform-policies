@@ -4,8 +4,8 @@ Conftest 0.71.1 evaluates reusable AzureRM module source files and GitHub Action
 
 ```sh
 make check
-python3 check.py ../tf-module-azurerm-nat-gateway
-python3 check.py ../tf-module-azurerm-nat-gateway --enforcement deny
+python3 check.py ../terraform-azurerm-nat-gateway
+python3 check.py ../terraform-azurerm-nat-gateway --enforcement deny
 ```
 
 Use `--working-directory path/to/module` for a module below the caller root. Each invocation checks direct *.tf files there and all .yml and .yaml workflows in the repository's .github/workflows directory. Run separately for each additional module. Examples, nested child contents, Terraform plans and cloud resources are outside this check. Terraform JSON configuration is unsupported.
@@ -13,7 +13,8 @@ Use `--working-directory path/to/module` for a module below the caller root. Eac
 ## Rules
 
 - Local module sources must be relative child paths starting with ./ and containing simple directory names. Sibling paths break standalone consumers.
-- External module sources must match `git::https://github.com/michaelbrister/tf-module-azurerm-NAME.git?ref=VERSION`. Use a stable vMAJOR.MINOR.PATCH protected tag or a full lowercase commit SHA. The policy checks reference syntax only. Repository tag protection and release smoke tests remain necessary.
+- Public Registry sources must use `michaelbrister/NAME/azurerm` with an exact version such as `0.1.0`. The explicit registry.terraform.io prefix is also accepted.
+- External Git sources must match `git::https://github.com/michaelbrister/terraform-azurerm-NAME.git?ref=VERSION`. Use a stable vMAJOR.MINOR.PATCH protected tag or a full lowercase commit SHA. The policy checks reference syntax only. Repository tag protection and release smoke tests remain necessary.
 - Explicit required_providers entries must specify hashicorp/azurerm or azure/azapi. Extend the reviewed allowlist in policies/modules.rego when onboarding providers.
 - Pin external job and action uses references to a full lowercase commit SHA. Local actions are allowed. Docker actions require a SHA-256 image digest.
 

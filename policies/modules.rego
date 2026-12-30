@@ -8,14 +8,23 @@ approved_source(source) if {
 }
 
 approved_source(source) if {
-    regex.match(`^git::https://github\.com/michaelbrister/tf-module-azurerm-[a-z0-9-]+\.git\?ref=(v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)|[a-f0-9]{40})$`, source)
+    regex.match(`^git::https://github\.com/michaelbrister/terraform-azurerm-[a-z0-9-]+\.git\?ref=(v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)|[a-f0-9]{40})$`, source)
+}
+
+approved_module(block) if {
+    approved_source(block.source)
+}
+
+approved_module(block) if {
+    regex.match(`^(registry\.terraform\.io/)?michaelbrister/[a-z0-9-]+/azurerm$`, block.source)
+    regex.match(`^(= *)?(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$`, block.version)
 }
 
 deny contains msg if {
     some name, blocks in input.module
     some block in blocks
-    not approved_source(block.source)
-    msg := sprintf("Module %s must use a local child or an approved AzureRM Git source pinned to a stable tag or full commit", [name])
+    not approved_module(block)
+    msg := sprintf("Module %s must use a local child or an approved AzureRM source pinned to an exact Registry version, stable Git tag or full commit", [name])
 }
 
 providers := {"hashicorp/azurerm", "azure/azapi"}
