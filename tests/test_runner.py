@@ -9,7 +9,8 @@ class PolicyTests(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
-        self.repo = Path(temp.name)
+        self.repo = Path(temp.name) / "terraform-azurerm-demo"
+        self.repo.mkdir()
         self.main = self.repo / "main.tf"
         self.main.write_text('module "x" { source = "./child" }')
         self.workflow = self.repo / ".github/workflows/ci.yml"
@@ -46,3 +47,10 @@ class PolicyTests(unittest.TestCase):
         self.assertNotEqual(self.invoke("--working-directory", "child").returncode, 0)
         self.main.rename(child / "main.tf")
         self.assertEqual(self.invoke("--working-directory", "child").returncode, 0)
+
+    def test_cloud_selection(self):
+        for key in ("aws", "google", "azurerm"):
+            self.main.write_text('terraform {\n required_providers {\n p = { source = "hashicorp/%s" }\n }\n}\n' % key)
+            for target in ("aws", "google", "azurerm", "other"):
+                run = self.invoke("--repository-name", "terraform-"+target+"-network", "--enforcement", "deny")
+                self.assertEqual(run.returncode == 0, target == key, run.stderr + run.stdout)

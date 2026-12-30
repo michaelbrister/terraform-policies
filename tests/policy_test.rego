@@ -36,21 +36,17 @@ test_job_and_steps if {
     count(records) == 2
 }
 
-test_registry_pins if {
-    every address in ["michaelbrister/resource-group/azurerm", "registry.terraform.io/michaelbrister/resource-group/azurerm"] {
-        every version in ["0.1.0", "= 1.2.3"] {
-            modules.approved_module({"source": address, "version": version})
-        }
+test_cloud_boundaries if {
+    every key, provider in {"aws": "hashicorp/aws", "azurerm": "hashicorp/azurerm", "google": "hashicorp/google-beta"} {
+        src := sprintf("git::https://github.com/michaelbrister/terraform-%s-demo.git?ref=v1.0.0", [key])
+        modules.approved_source(src) with data.context.provider as key
+        modules.approved_provider({"source": provider}) with data.context.provider as key
+        not modules.approved_provider({"source": "unknown/test"}) with data.context.provider as key
     }
 }
 
-test_registry_restrictions if {
-    address := "michaelbrister/resource-group/azurerm"
-    not modules.approved_module({"source": address})
-    every version in ["~> 0.1", "v0.1.0", "latest", "1.0.0-rc1"] {
-        not modules.approved_module({"source": address, "version": version})
-    }
-    every src in ["other/resource-group/azurerm", "michaelbrister/demo/aws", "example.com/michaelbrister/demo/azurerm"] {
-        not modules.approved_module({"source": src, "version": "0.1.0"})
-    }
+test_other_cloud if {
+    not modules.approved_source(concat("", [base, sha])) with data.context.provider as "aws"
+    not modules.approved_provider({"source":"hashicorp/aws"}) with data.context.provider as "google"
+    not modules.approved_source("michaelbrister/network/aws")
 }

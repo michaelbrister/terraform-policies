@@ -1,5 +1,6 @@
 """Run trusted policies on the caller's files without executing caller code."""
 import argparse
+import re
 import json
 from pathlib import Path
 import subprocess
@@ -40,13 +41,20 @@ def inputs(root, directory):
         yield namespace, sorted(paths)
 
 
-def check(root, directory, enforcement):
+def check(root, directory, enforcement, name):
+    match = re.fullmatch(r"terraform-(azurerm|aws|google)-[a-z0-9][a-z0-9-]*", name)
+    if not match:
+        raise ValueError("Expected terraform-{azurerm,aws,google}-NAME")
+    provider = match[1]
+    print(f"Checking {provider} policies")
     count = 0
     # Avoid loading a caller's conftest.toml or policy directory.
     with tempfile.TemporaryDirectory() as cwd:
+        context = Path(cwd) / "context.json"
+        context.write_text(json.dumps({"context": {"provider": provider}}))
         for namespace, paths in inputs(root, directory):
             run = subprocess.run(["conftest", "test", "-p", str(POLICIES), "-n", namespace,
-                                  "-o", "json", *map(str, paths)], cwd=cwd,
+                                  "-d", str(context), "-o", "json", *map(str, paths)], cwd=cwd,
                                  capture_output=True, text=True)
             if run.returncode not in (0, 1) or not run.stdout.strip():
                 raise ValueError(f"Conftest failed to evaluate {namespace}. Check input syntax and policies")
@@ -75,8 +83,10 @@ if __name__ == "__main__":
     parser.add_argument("repository", type=Path)
     parser.add_argument("--working-directory", type=Path, default=Path("."))
     parser.add_argument("--enforcement", choices=["warn", "deny"], default="warn")
+    parser.add_argument("--repository-name")
     args = parser.parse_args()
     try:
-        sys.exit(check(args.repository.resolve(), args.working_directory, args.enforcement))
+        sys.exit(check(args.repository.resolve(), args.working_directory, args.enforcement,
+                       args.repository_name or args.repository.resolve().name))
     except (OSError, ValueError, KeyError) as error:
         sys.exit(f"Policy check failed: {error}")
